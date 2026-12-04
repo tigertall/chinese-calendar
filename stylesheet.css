@@ -2,29 +2,10 @@
 
 /* ===== Calendar Grid Modifications ===== */
 
-/* Make calendar cells taller to fit two lines */
-.lunar-calendar .calendar-weekday,
-.lunar-calendar .calendar-weekend {
-    height: 3.2em;
-    width: 3.2em;
-}
-
-
-/* Day with events - fix background for two-line layout */
-.lunar-calendar .calendar-day-with-events {
-    background-size: cover;
-}
-
 /* Lunar day overlay label */
-.lunar-calendar .lunar-day {
-    background-color: transparent !important;
+.lunar-day {
     font-size: 0.64em;
-    font-weight: bold;
     color: #9b9b9d;
-}
-
-.lunar-calendar .lunar-day.calendar-other-month{
-    font-weight: normal;
 }
 
 /* ===== Rest/Work Badge on Calendar Grid ===== */
@@ -43,7 +24,7 @@
 
 /* ===== Lunar Info Section in Calendar Popup ===== */
 .lunar-info-box {
-    padding: 8px 8px;
+    padding: 0px 8px;
     margin: 4px 0;
     min-height: 4.5em;
 }
@@ -65,9 +46,4 @@
 .lunar-detail-festival {
     font-size: 0.95em;
     opacity: 0.7;
-}
-
-/* Message view container */
-.message-view {
-    margin-bottom: 4px;
 }

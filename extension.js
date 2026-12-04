@@ -17,9 +17,7 @@ import {HolidayManager} from './holidayManager.js';
 const LunarInfoSection = GObject.registerClass(
 class LunarInfoSection extends St.Bin {
     constructor() {
-        super({
-            style_class: 'message-view',
-        });
+        super();
 
         const [major] = Config.PACKAGE_VERSION.split('.').map(Number);
         this._box = new St.BoxLayout({
@@ -189,12 +187,8 @@ export default class ChineseCalendarExtension extends Extension {
             dm._clockDisplay.text = dm._clock.clock;
         }
 
-        // 恢复日历样式并重建日历
+        // 重建日历
         if (dm._calendar) {
-            const styleClasses = dm._calendar.style_class.split(' ')
-                .filter(e => e.length && !e.startsWith('lunar-'));
-            dm._calendar.style_class = styleClasses.join(' ');
-            // 重建日历以清除农历信息
             dm._calendar._rebuildCalendar();
         }
 
@@ -340,10 +334,7 @@ export default class ChineseCalendarExtension extends Extension {
                     origAttach => function (child, left, top, width, height) {
                         origAttach.apply(this, [child, left, top, width, height]);
                         if (child._lunarText) {
-                            const childClasses = child.style_class.split(' ');
                             const dayStyle = ['lunar-day'];
-                            if (childClasses.includes('calendar-other-month'))
-                                dayStyle.push('calendar-other-month');
 
                             const lb = new St.Label({
                                 text: '\n' + child._lunarText,
@@ -389,12 +380,6 @@ export default class ChineseCalendarExtension extends Extension {
                     Date = self._origDate;
                     tempInjection.clear();
                 }
-
-                // 添加农历日历样式类
-                const calStyleClasses = cal.style_class.split(' ')
-                    .filter(e => e.length && !e.startsWith('lunar-'));
-                calStyleClasses.push('lunar-calendar');
-                cal.style_class = calStyleClasses.join(' ');
 
                 rebuildInProgress = false;
             });
