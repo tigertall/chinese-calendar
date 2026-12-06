@@ -100,13 +100,6 @@ const JIE_MAP = [
     [12, 6], [14, 7], [16, 8], [18, 9], [20, 10], [22, 11],
 ];
 
-const _solarTermFormatter = new Intl.DateTimeFormat('zh-CN', {
-    timeZone: 'Asia/Shanghai',
-    year: 'numeric',
-    month: 'numeric',
-    day: 'numeric'
-});
-
 /**
  * 计算节气距离基准日的天数（节气计算核心函数）
  */
@@ -120,13 +113,11 @@ function _computeTermDayOffset(year, termIndex) {
  * 获取指定节气的北京时间日期（返回 UTC 时间戳，用于比较先后）
  */
 function getJieTimestamp(year, termIndex) {
-    const offDate = new Date(_computeTermDayOffset(year, termIndex) * 60000 + TERM_BASE_DATE.getTime());
-    const parts = _solarTermFormatter.formatToParts(offDate);
-    const y = parseInt(parts.find(p => p.type === 'year').value);
-    const m = parseInt(parts.find(p => p.type === 'month').value);
-    const d = parseInt(parts.find(p => p.type === 'day').value);
-    // 节气日期北京时间 00:00:00 对应 UTC 时间戳
-    return new Date(`${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}T00:00:00+08:00`).getTime();
+    const offSet = _computeTermDayOffset(year, termIndex) * 60000 + TERM_BASE_DATE.getTime();
+    // add 8h so UTC fields read as Beijing time
+    const offDate = new Date(offSet + 8 * 3600 * 1000);
+    return Date.UTC(offDate.getUTCFullYear(), offDate.getUTCMonth(),
+        offDate.getUTCDate(), -8);
 }
 
 /**
@@ -248,8 +239,8 @@ export function getSolarTerm(year, month, day) {
     const termIndex2 = termIndex1 + 1;
     
     for (const idx of [termIndex1, termIndex2]) {
-        const offDate = new Date(_computeTermDayOffset(year, idx) * 60000 + TERM_BASE_DATE.getTime());
-        const termDay = Number(_solarTermFormatter.formatToParts(offDate).find(p => p.type === 'day').value);
+        const offSet = _computeTermDayOffset(year, idx) * 60000 + TERM_BASE_DATE.getTime();
+        const termDay = new Date(offSet + 8 * 3600 * 1000).getUTCDate();
         if (termDay === day) {
             return _config.solarTerms[idx];
         }
@@ -292,7 +283,6 @@ export function solarToLunar(year, month, day) {
         lunarYear++;
     }
 
-    // 保存年内天数（0 = 正月初一）；随后的月循环会消耗 offset
     const dayOfYear = offset;
 
     // 计算农历月
