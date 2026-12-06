@@ -1,7 +1,7 @@
 // Chinese Calendar calculation module for GNOME Shell Extension
 // GNOME Shell 48 ESM Module
 
-import { REGION_LOCALES, REGION_FESTIVALS, getRegion, formatDateKey } from './locale.js';
+import { REGION_LOCALES, REGION_FESTIVALS, getRegion } from './locale.js';
 
 /**
  * 农历数据表 (1900-2100)
@@ -69,6 +69,8 @@ export function setHolidayRegion(settings) {
 
 export function clearConfig() {
     _config = null;
+    _yearOffsets = null;
+    _jieCache.clear();
 }
 
 // 计算农历的基准日期：1900年1月31日（农历1900年正月初一）
@@ -109,15 +111,28 @@ function _computeTermDayOffset(year, termIndex) {
         SOLAR_TERM_INFO[termIndex] + fix[termIndex];
 }
 
+// 节气时间戳缓存（仅依赖静态数据表，与地区无关）
+const _jieCache = new Map();
+
 /**
  * 获取指定节气的北京时间日期（返回 UTC 时间戳，用于比较先后）
  */
 function getJieTimestamp(year, termIndex) {
+    const key = year * 24 + termIndex;
+    let ts = _jieCache.get(key);
+    if (ts !== undefined)
+        return ts;
+
     const offSet = _computeTermDayOffset(year, termIndex) * 60000 + TERM_BASE_DATE.getTime();
     // add 8h so UTC fields read as Beijing time
     const offDate = new Date(offSet + 8 * 3600 * 1000);
-    return Date.UTC(offDate.getUTCFullYear(), offDate.getUTCMonth(),
+    ts = Date.UTC(offDate.getUTCFullYear(), offDate.getUTCMonth(),
         offDate.getUTCDate(), -8);
+
+    if (_jieCache.size > 1024)
+        _jieCache.clear();
+    _jieCache.set(key, ts);
+    return ts;
 }
 
 /**
@@ -127,7 +142,7 @@ function getJieTimestamp(year, termIndex) {
  *   monthIndex: 1=寅月...12=丑月
  */
 function getGanzhiMonthInfo(year, month, day) {
-    const targetTs = new Date(formatDateKey(year, month, day) + 'T00:00:00+08:00').getTime();
+    const targetTs = Date.UTC(year, month - 1, day, -8);
 
     // 立春决定干支年分界
     const lichunTs = getJieTimestamp(year, 2);
@@ -223,6 +238,20 @@ function leapMonth(year) {
 }
 
 /**
+ * 1900-2100 各农历年起始日相对基准日的累计天数（懒初始化）
+ */
+let _yearOffsets = null;
+
+function _ensureYearOffsets() {
+    if (_yearOffsets) return;
+    const arr = new Int32Array(202);
+    for (let y = 1900; y <= 2100; y++) {
+        arr[y - 1900 + 1] = arr[y - 1900] + lunarYearDays(y);
+    }
+    _yearOffsets = arr;
+}
+
+/**
  * 返回农历年月份的天数
  */
 function lunarMonthDays(year, month) {
@@ -262,30 +291,29 @@ export function solarToLunar(year, month, day) {
         return null;
     }
 
-    let offset = 0;
     let temp = 0;
 
-    // 计算从1900年1月31日(农历1900年正月初一)到目标日期的天数，统一到北京时间的UTC维度算差值
-    const targetDate = new Date(formatDateKey(year, month, day) + 'T00:00:00+08:00');
-    offset = Math.floor((targetDate - BASE_DATE) / 86400000);
+    const targetTs = Date.UTC(year, month - 1, day, -8);
+    let offset = Math.floor((targetTs - BASE_DATE.getTime()) / 86400000);
 
     // 保存总偏移量用于日干支计算（后续年月循环会消耗 offset）
     const totalOffset = offset;
 
-    // 计算农历年
-    let lunarYear = 1900;
-    for (let i = 1900; i < 2101 && offset > 0; i++) {
-        temp = lunarYearDays(i);
-        if (offset < temp) {
-            break;
-        }
-        offset -= temp;
-        lunarYear++;
+    // 计算农历年（在预计算的年起始日累计表上二分查找）
+    _ensureYearOffsets();
+    let lo = 0, hi = 200;
+    while (lo < hi) {
+        const mid = (lo + hi + 1) >> 1;
+        if (_yearOffsets[mid] <= offset)
+            lo = mid;
+        else
+            hi = mid - 1;
     }
+    const lunarYear = 1900 + lo;
+    offset -= _yearOffsets[lo];
 
     const dayOfYear = offset;
 
-    // 计算农历月
     const leap = leapMonth(lunarYear);
     let isLeap = false;
     let lunarMonth = 1;

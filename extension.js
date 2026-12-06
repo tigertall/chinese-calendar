@@ -187,7 +187,6 @@ export default class ChineseCalendarExtension extends Extension {
             dm._clockDisplay.text = dm._clock.clock;
         }
 
-        // 重建日历
         if (dm._calendar) {
             dm._calendar._rebuildCalendar();
         }
