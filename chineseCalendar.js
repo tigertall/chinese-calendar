@@ -1,7 +1,7 @@
 // Chinese Calendar calculation module for GNOME Shell Extension
 // GNOME Shell 48 ESM Module
 
-import { REGION_LOCALES, REGION_FESTIVALS, getRegion, formatDateKey } from './locale.js';
+import { REGION_LOCALES, REGION_FESTIVALS, getRegion } from './locale.js';
 
 /**
  * 农历数据表 (1900-2100)
@@ -26,7 +26,7 @@ const LUNAR_INFO = [
     0x07954, 0x06aa0, 0x0ad50, 0x05b52, 0x04b60, 0x0a6e6, 0x0a4e0, 0x0d260, 0x0ea65, 0x0d530, // 2020-2029
     0x05aa0, 0x076a3, 0x096d0, 0x04afb, 0x04ad0, 0x0a4d0, 0x1d0b6, 0x0d250, 0x0d520, 0x0dd45, // 2030-2039
     0x0b5a0, 0x056d0, 0x055b2, 0x049b0, 0x0a577, 0x0a4b0, 0x0aa50, 0x1b255, 0x06d20, 0x0ada0, // 2040-2049
-    0x14b63, 0x09370, 0x049f8, 0x04970, 0x064b0, 0x168a6, 0x0ea50, 0x06aa0, 0x1a6c4, 0x0aae0, // 2050-2059
+    0x14b63, 0x09370, 0x049f8, 0x04970, 0x064b0, 0x168a6, 0x0ea50, 0x06b20, 0x1a6c4, 0x0aae0, // 2050-2059
     0x092e0, 0x0d2e3, 0x0c960, 0x0d557, 0x0d4a0, 0x0da50, 0x05d55, 0x056a0, 0x0a6d0, 0x055d4, // 2060-2069
     0x052d0, 0x0a9b8, 0x0a950, 0x0b4a0, 0x0b6a6, 0x0ad50, 0x055a0, 0x0aba4, 0x0a5b0, 0x052b0, // 2070-2079
     0x0b273, 0x06930, 0x07337, 0x06aa0, 0x0ad50, 0x14b55, 0x04b60, 0x0a570, 0x054e4, 0x0d160, // 2080-2089
@@ -69,12 +69,14 @@ export function setHolidayRegion(settings) {
 
 export function clearConfig() {
     _config = null;
+    _yearOffsets = null;
+    _jieCache.clear();
 }
 
 // 计算农历的基准日期：1900年1月31日（农历1900年正月初一）
 const BASE_DATE = new Date("1900-01-31T00:00:00+08:00");
 
-// 节气数据表 - 每年24节气对应的分钟偏移量基准，目前能用到 2053年，2054年冲突不可避免。
+// 节气数据表 - 每年24节气对应的分钟偏移量基准。
 const TROPICAL_YEAR = 365.24219878;  // 回归年长度 (天)
 const YEAR_BASE = 2000; // 计算基准年
 // 节气基准日期：2000年1月1日0时0分0秒（北京时间），这个日期是为了配合节气数据表的分钟偏移量计算的。
@@ -90,6 +92,7 @@ const SOLAR_TERM_INFO = [ 7740, 28943, 50200, 71553, 93042, 114695,
 
 // 有些年份计算后发生跨日偏移，需要修正，数据计算过程参考 solarterm_fix文件夹
 const TERM_FIX_INFO = [10, 14, 8, 0, 17, -12, 0, -24, -27, -19, -50, -58, -13, -50, -39, -48, -36, 0, 0, 0, 0, 6, 30, 0];
+const TERM_FIX_INFO_2054 = [10, 59, 8, 41, 17, 0, 0, -47, -40, -76, -74, -82, -81, -84, -63, -71, -60, -54, 0, 0, 0, 6, 30, 41];
 
 // 十二「节」索引及其对应的干支月：
 // [termIndex, monthNumber(1=寅)]
@@ -99,32 +102,37 @@ const JIE_MAP = [
     [12, 6], [14, 7], [16, 8], [18, 9], [20, 10], [22, 11],
 ];
 
-const _solarTermFormatter = new Intl.DateTimeFormat('zh-CN', {
-    timeZone: 'Asia/Shanghai',
-    year: 'numeric',
-    month: 'numeric',
-    day: 'numeric'
-});
-
 /**
  * 计算节气距离基准日的天数（节气计算核心函数）
  */
 function _computeTermDayOffset(year, termIndex) {
+    const fix = year >= 2054 ? TERM_FIX_INFO_2054 : TERM_FIX_INFO;
     return (year - YEAR_BASE) * TROPICAL_YEAR * 24 * 60 +
-        SOLAR_TERM_INFO[termIndex] + TERM_FIX_INFO[termIndex];
+        SOLAR_TERM_INFO[termIndex] + fix[termIndex];
 }
+
+// 节气时间戳缓存（仅依赖静态数据表，与地区无关）
+const _jieCache = new Map();
 
 /**
  * 获取指定节气的北京时间日期（返回 UTC 时间戳，用于比较先后）
  */
 function getJieTimestamp(year, termIndex) {
-    const offDate = new Date(_computeTermDayOffset(year, termIndex) * 60000 + TERM_BASE_DATE.getTime());
-    const parts = _solarTermFormatter.formatToParts(offDate);
-    const y = parseInt(parts.find(p => p.type === 'year').value);
-    const m = parseInt(parts.find(p => p.type === 'month').value);
-    const d = parseInt(parts.find(p => p.type === 'day').value);
-    // 节气日期北京时间 00:00:00 对应 UTC 时间戳
-    return new Date(`${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}T00:00:00+08:00`).getTime();
+    const key = year * 24 + termIndex;
+    let ts = _jieCache.get(key);
+    if (ts !== undefined)
+        return ts;
+
+    const offSet = _computeTermDayOffset(year, termIndex) * 60000 + TERM_BASE_DATE.getTime();
+    // add 8h so UTC fields read as Beijing time
+    const offDate = new Date(offSet + 8 * 3600 * 1000);
+    ts = Date.UTC(offDate.getUTCFullYear(), offDate.getUTCMonth(),
+        offDate.getUTCDate(), -8);
+
+    if (_jieCache.size > 1024)
+        _jieCache.clear();
+    _jieCache.set(key, ts);
+    return ts;
 }
 
 /**
@@ -134,7 +142,7 @@ function getJieTimestamp(year, termIndex) {
  *   monthIndex: 1=寅月...12=丑月
  */
 function getGanzhiMonthInfo(year, month, day) {
-    const targetTs = new Date(formatDateKey(year, month, day) + 'T00:00:00+08:00').getTime();
+    const targetTs = Date.UTC(year, month - 1, day, -8);
 
     // 立春决定干支年分界
     const lichunTs = getJieTimestamp(year, 2);
@@ -230,6 +238,20 @@ function leapMonth(year) {
 }
 
 /**
+ * 1900-2100 各农历年起始日相对基准日的累计天数（懒初始化）
+ */
+let _yearOffsets = null;
+
+function _ensureYearOffsets() {
+    if (_yearOffsets) return;
+    const arr = new Int32Array(202);
+    for (let y = 1900; y <= 2100; y++) {
+        arr[y - 1900 + 1] = arr[y - 1900] + lunarYearDays(y);
+    }
+    _yearOffsets = arr;
+}
+
+/**
  * 返回农历年月份的天数
  */
 function lunarMonthDays(year, month) {
@@ -246,8 +268,8 @@ export function getSolarTerm(year, month, day) {
     const termIndex2 = termIndex1 + 1;
     
     for (const idx of [termIndex1, termIndex2]) {
-        const offDate = new Date(_computeTermDayOffset(year, idx) * 60000 + TERM_BASE_DATE.getTime());
-        const termDay = Number(_solarTermFormatter.formatToParts(offDate).find(p => p.type === 'day').value);
+        const offSet = _computeTermDayOffset(year, idx) * 60000 + TERM_BASE_DATE.getTime();
+        const termDay = new Date(offSet + 8 * 3600 * 1000).getUTCDate();
         if (termDay === day) {
             return _config.solarTerms[idx];
         }
@@ -269,60 +291,49 @@ export function solarToLunar(year, month, day) {
         return null;
     }
 
-    let offset = 0;
     let temp = 0;
 
-    // 计算从1900年1月31日(农历1900年正月初一)到目标日期的天数，统一到北京时间的UTC维度算差值
-    const targetDate = new Date(formatDateKey(year, month, day) + 'T00:00:00+08:00');
-    offset = Math.floor((targetDate - BASE_DATE) / 86400000);
+    const targetTs = Date.UTC(year, month - 1, day, -8);
+    let offset = Math.floor((targetTs - BASE_DATE.getTime()) / 86400000);
 
     // 保存总偏移量用于日干支计算（后续年月循环会消耗 offset）
     const totalOffset = offset;
 
-    // 计算农历年
-    let lunarYear = 1900;
-    for (let i = 1900; i < 2101 && offset > 0; i++) {
-        temp = lunarYearDays(i);
-        if (offset < temp) {
-            break;
-        }
-        offset -= temp;
-        lunarYear++;
+    // 计算农历年（在预计算的年起始日累计表上二分查找）
+    _ensureYearOffsets();
+    let lo = 0, hi = 200;
+    while (lo < hi) {
+        const mid = (lo + hi + 1) >> 1;
+        if (_yearOffsets[mid] <= offset)
+            lo = mid;
+        else
+            hi = mid - 1;
     }
+    const lunarYear = 1900 + lo;
+    offset -= _yearOffsets[lo];
 
-    // 计算闰月
+    const dayOfYear = offset;
+
     const leap = leapMonth(lunarYear);
     let isLeap = false;
-
-    // 计算农历月
     let lunarMonth = 1;
-    for (let i = 1; i < 13; i++) {
-        // 闰月
-        if (leap > 0 && i === (leap + 1) && !isLeap) {
-            --i;
-            isLeap = true;
-            temp = leapMonthDays(lunarYear);
-        } else {
-            temp = lunarMonthDays(lunarYear, i);
-        }
-
-        // 解除闰月
-        if (isLeap && i === (leap + 1)) {
-            isLeap = false;
-        }
-
+    for (let i = 1; i <= 12; i++) {
+        lunarMonth = i;
+        temp = lunarMonthDays(lunarYear, i);
         if (offset < temp) {
             break;
         }
         offset -= temp;
-        lunarMonth++;
-    }
 
-    // 修正闰月月份
-    if (isLeap) {
-        lunarMonth = leap;
-    } else if (leap > 0 && lunarMonth > leap) {
-        lunarMonth--;
+        // 闰月
+        if (leap > 0 && i === leap) {
+            temp = leapMonthDays(lunarYear);
+            if (offset < temp) {
+                isLeap = true;
+                break;
+            }
+            offset -= temp;
+        }
     }
 
     const lunarDay = offset + 1;
@@ -362,13 +373,9 @@ export function solarToLunar(year, month, day) {
         festival = _config.traditionalFestivals[festivalKey] || null;
     }
 
-    // 除夕特殊处理：腊月最后一天（支持闰腊月）
-    // 条件：腊月 && (没有闰腊月 || (有闰腊月且当前是闰腊月))
-    if (lunarMonth === 12 && (leap !== 12 || (leap === 12 && isLeap))) {
-        const lastDay = lunarMonthDays(lunarYear, 12);
-        if (lunarDay === lastDay) {
-            festival = '除夕';
-        }
+    // 除夕：农历年的最后一天，支持闰腊月。
+    if (dayOfYear === lunarYearDays(lunarYear) - 1) {
+        festival = '除夕';
     }
 
     // 公历节日
