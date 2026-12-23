@@ -4,8 +4,7 @@
 
 /* Lunar day overlay label */
 .lunar-day {
-    font-size: 0.64em;
-    color: #9b9b9d;
+    font-size: 0.7em;
 }
 
 /* ===== Rest/Work Badge on Calendar Grid ===== */
@@ -29,10 +28,6 @@
     min-height: 4.5em;
 }
 
-/* No hard-coded color here: inherit the popup foreground so the text adapts to
-   both light and dark color schemes. The previous values (#eeeeee / #cccccc)
-   were only readable on a dark popup and became invisible on a light one.
-   The original visual hierarchy is preserved with opacity instead. */
 .lunar-detail-date {
     font-size: 1.1em;
     font-weight: bold;
@@ -40,10 +35,8 @@
 
 .lunar-detail-ganzhi {
     font-size: 0.95em;
-    opacity: 0.7;
 }
 
 .lunar-detail-festival {
     font-size: 0.95em;
-    opacity: 0.7;
 }

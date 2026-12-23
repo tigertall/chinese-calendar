@@ -39,12 +39,14 @@ class LunarInfoSection extends St.Bin {
         this._ganZhiLabel = new St.Label({
             style_class: 'lunar-detail-ganzhi',
             x_align: Clutter.ActorAlign.START,
+            opacity: 179,
         });
 
         // 节日标签
         this._festivalsLabel = new St.Label({
             style_class: 'lunar-detail-festival',
             x_align: Clutter.ActorAlign.START,
+            opacity: 179,
         });
 
         this._box.add_child(this._lunarDateLabel);
@@ -338,6 +340,7 @@ export default class ChineseCalendarExtension extends Extension {
                             const lb = new St.Label({
                                 text: '\n' + child._lunarText,
                                 style_class: dayStyle.join(' '),
+                                opacity: 128,
                             });
                             lb.clutter_text.x_align = Clutter.ActorAlign.CENTER;
                             lb.clutter_text.y_align = Clutter.ActorAlign.CENTER;
