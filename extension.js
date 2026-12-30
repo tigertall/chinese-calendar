@@ -163,12 +163,6 @@ export default class ChineseCalendarExtension extends Extension {
             delete dm._messageList._lunarInfoSection;
         }
 
-        // 移除菜单打开监听
-        if (this._replacementFunc.openMenuId) {
-            dm.menu.disconnect(this._replacementFunc.openMenuId);
-            delete this._replacementFunc.openMenuId;
-        }
-
         // 断开设置监听
         if (this._settingsChangedId) {
             this._settings.disconnect(this._settingsChangedId);
@@ -401,23 +395,6 @@ export default class ChineseCalendarExtension extends Extension {
 
                 updateInProgress = false;
             });
-
-        // 日历弹窗打开时更新日期详情顶部标签
-        this._replacementFunc.openMenuId = dm.menu.connect(
-            'open-state-changed', (menu, isOpen) => {
-                if (isOpen && dm._date && dm._date._dateLabel) {
-                    const now = new Date();
-                    const info = ChineseCalendar.solarToLunar(
-                        now.getFullYear(), now.getMonth() + 1, now.getDate());
-                    if (info) {
-                        const current = dm._date._dateLabel.text;
-                        if (!current.includes(info.zodiac)) {
-                            dm._date._dateLabel.text = current + '\u2002' + info.fullDate;
-                        }
-                    }
-                }
-            }
-        );
     }
 
     _onSettingsChanged(dm, cal, ml) {

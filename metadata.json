@@ -1,11 +1,11 @@
 {
     "name": "Chinese Calendar",
-    "description": "在 GNOME 顶栏时钟和日历卡片中显示中国农历日期、节气、传统节日和法定节假日信息",
+    "description": "在 GNOME 顶栏时钟和日历卡片中显示中国农历日期、节气、传统节日和法定节假日信息。Display Chinese lunar calendar, solar terms, traditional festivals, and statutory holidays in the GNOME clock panel and calendar popup.",
     "uuid": "chinese-calendar@tigertall",
     "url": "https://github.com/tigertall/chinese-calendar",
     "shell-version": ["45", "46", "47", "48", "49", "50", "51"],
     "settings-schema": "org.gnome.shell.extensions.chinese-calendar",
     "gettext-domain": "chinese-calendar",
-    "version": 14,
-    "version-name": "1.9"
+    "version": 15,
+    "version-name": "1.10"
 }
