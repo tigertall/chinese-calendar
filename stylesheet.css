@@ -2,9 +2,12 @@
 
 /* ===== Calendar Grid Modifications ===== */
 
-/* Lunar day overlay label */
+/* Lunar day overlay label.
+   padding-bottom shifts the text up slightly (centered content box) so it
+   does not touch the event indicator dot at the bottom of the day cell. */
 .lunar-day {
     font-size: 0.7em;
+    padding-bottom: 0.5em;
 }
 
 /* ===== Rest/Work Badge on Calendar Grid ===== */
